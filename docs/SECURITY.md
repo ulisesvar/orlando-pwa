@@ -72,7 +72,7 @@ Estados: **Cumple** (control + evidencia ejecutada), **Delegado** (cumplido por 
 | Media | 30 días |
 | Baja | Siguiente release |
 
-La imagen base (`nginx-unprivileged:1.30-alpine`, `node:22-alpine` solo para el build) está fijada por digest y se actualiza manualmente al revisar avisos o antes de cada release. Además, el Dockerfile ejecuta `apk upgrade` para incorporar parches de Alpine posteriores al digest; por eso dos builds en fechas distintas pueden diferir y **la identidad inmutable de la release es el digest de la imagen publicada**.
+La imagen base (`nginx-unprivileged:1.31.7-alpine`, `node:22-alpine` solo para el build) está fijada por digest y se actualiza manualmente al revisar avisos o antes de cada release. Además, el Dockerfile ejecuta `apk upgrade` para incorporar parches de Alpine posteriores al digest; por eso dos builds en fechas distintas pueden diferir y **la identidad inmutable de la release es el digest de la imagen publicada**.
 
 ## Riesgos residuales
 
@@ -86,3 +86,33 @@ La imagen base (`nginx-unprivileged:1.30-alpine`, `node:22-alpine` solo para el 
 7. **Dependencias de CI de terceros** (acciones de GitHub): fijadas por SHA, pero hay que actualizarlas manualmente.
 8. **Sin firma de imagen** (cosign); se emite atestación de procedencia de GitHub (`actions/attest-build-provenance`) y SBOM, que debe verificarse en la primera release.
 9. Pruebas en navegador solo con Chromium (emulación de móvil); no se probó en dispositivos físicos ni en Safari/Firefox.
+
+## Remediación de vulnerabilidades (2026-12-01)
+
+Reproducido en `main` (`b6d3ecb`) y por tanto independiente del PR #8: `npm audit --audit-level=high` fallaba y Trivy (CRITICAL,HIGH, `ignore-unfixed: true`) bloqueaba la imagen. No se usó `npm audit fix --force`, no se añadieron excepciones ni se desactivó ningún control.
+
+### Dependencias de desarrollo (solo lockfile; `package.json` sin cambios)
+
+| Paquete | Aviso | Severidad | Afectadas | Antes → después |
+| --- | --- | --- | --- | --- |
+| `cross-spawn` | GHSA-ghv9-86vm-4v8m (inyección de comandos en Windows al lanzar archivos batch) | Crítica | `>=7.0.0 <7.1.0` | 7.0.6 → 7.1.2 |
+| `minimatch` | GHSA-g3hv-75wg-m249 (DoS por amplificación de globparts) | Moderada | `>=7.0.0 <11.0.1` | 10.2.6 → 11.0.10 (Node `20 \|\| >=22`, compatible con `engines >=22`) |
+| `eslint` / `@eslint/config-array` | Dependen de `minimatch` vulnerable | Moderada | `10.0.0-alpha.0 – 10.14.0` / `0.23.0 – 0.23.5` | 10.14.0 → 10.16.0 / 0.23.5 → 0.23.7 |
+| `brace-expansion` (transitiva) | — | — | — | 5.0.13 → 5.1.2 |
+
+Nuevo paquete transitivo: `@isaacs/nonrecursive-glob-match` 1.1.0. Ninguna de estas dependencias llega a la imagen ni a `dist/`. Resultado: `npm audit` y `npm audit --omit=dev` con 0 vulnerabilidades.
+
+### Imagen base de Nginx
+
+`nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4…1d1a` (nginx 1.30.6-r1) → `nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e` (nginx 1.31.7, Alpine 3.24). Se mantiene la variante *unprivileged*, el digest fijado y el `apk upgrade` del Dockerfile.
+
+| CVE | Severidad | Instalada | Corregida |
+| --- | --- | --- | --- |
+| CVE-2026-113425 (use-after-free, módulo mail) | Crítica | nginx 1.30.6-r1 | 1.30.7-r0 |
+| CVE-2026-121810 (use-after-free en worker) | Crítica | nginx 1.30.6-r1 | 1.30.7-r0 |
+| CVE-2026-123007 (desbordamiento de ventana de control de flujo HTTP/2) | Crítica | nginx 1.30.6-r1 | 1.30.7-r0 |
+| CVE-2026-123633 (use-after-free en worker) | Crítica | nginx 1.30.6-r1 | 1.30.7-r0 |
+| CVE-2026-118899 (DoS con conexión TLS manipulada) | Alta | nginx 1.30.6-r1 | 1.30.7-r0 |
+| CVE-2026-123634 (use-after-free en el resolver) | Alta | nginx 1.30.6-r1 | 1.30.7-r0 |
+
+Decisión: en Docker Hub no existe aún una imagen `1.30.7` (la etiqueta `1.30-alpine` sigue en 1.30.6), por lo que se pasa a la rama principal `1.31` (1.31.7), que sí incluye la corrección. `infra/nginx.conf` no se modificó y arranca sin cambios. Verificado: `trivy image` (CRITICAL,HIGH, `ignore-unfixed`) sobre la imagen construida da 0 vulnerabilidades; contenedor con `--read-only`, `--cap-drop ALL`, `no-new-privileges` y tmpfs `noexec` responde 200 en `/healthz` con la misma CSP. Nota: al ser la rama principal de Nginx, conviene volver a la rama estable cuando publique 1.30.7.
