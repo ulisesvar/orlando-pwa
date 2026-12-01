@@ -96,6 +96,46 @@ test.describe('hotel', () => {
   });
 });
 
+test.describe('comprobante de reservación del hotel', () => {
+  test('oculto por defecto; el botón lo muestra y lo oculta con estado accesible', async ({ page }) => {
+    await page.goto('/#/hotel');
+    const btn = page.getByRole('button', { name: 'Ver reservación' });
+    const proof = page.locator('#reservation-proof');
+    const img = proof.locator('img');
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute('aria-expanded', 'false');
+    await expect(btn).toHaveAttribute('aria-controls', 'reservation-proof');
+    await expect(proof).toBeHidden();
+    await btn.click();
+    await expect(page.getByRole('button', { name: 'Ocultar reservación' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(proof).toBeVisible();
+    await expect(page.getByRole('img', { name: /Comprobante de reservación del hotel Vacation Village at Parkway/ })).toBeVisible();
+    expect(await img.evaluate((i) => i.complete && i.naturalWidth === 738 && i.naturalHeight === 1600)).toBe(true);
+    await page.getByRole('button', { name: 'Ocultar reservación' }).click();
+    await expect(proof).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Ver reservación' })).toHaveAttribute('aria-expanded', 'false');
+  });
+  test('conserva proporciones y no desborda el ancho', async ({ page }) => {
+    await page.goto('/#/hotel');
+    await page.getByRole('button', { name: 'Ver reservación' }).click();
+    const img = page.locator('#reservation-proof img');
+    await expect(img).toBeVisible();
+    const b = await img.boundingBox();
+    expect(b.width).toBeLessThanOrEqual(page.viewportSize().width);
+    expect(Math.abs(b.height / b.width - 1600 / 738)).toBeLessThan(0.01);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+  test('el botón queda debajo de los de navegación y estos siguen intactos', async ({ page }) => {
+    await page.goto('/#/hotel');
+    const waze = page.getByRole('link', { name: /Ir con Waze/ });
+    const gm = page.getByRole('link', { name: /Ir con Google Maps/ });
+    await expect(waze).toHaveAttribute('href', /^https:\/\/waze\.com\/ul\?q=Vacation%20Village%20at%20Parkway.*&navigate=yes$/);
+    await expect(gm).toHaveAttribute('href', /destination=Vacation%20Village%20at%20Parkway.*&travelmode=driving$/);
+    const yNav = (await gm.boundingBox()).y;
+    expect((await page.getByRole('button', { name: 'Ver reservación' }).boundingBox()).y).toBeGreaterThan(yNav);
+  });
+});
+
 test.describe('calendario', () => {
   test('navega por día y refleja el itinerario', async ({ page }) => {
     await page.goto('/#/calendario');

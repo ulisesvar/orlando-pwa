@@ -59,6 +59,7 @@ test.describe('service worker y offline', () => {
       expect(cached).toContain(p);
     // Acceso familiar: módulo, lista y todos los módulos JS/JSON necesarios offline.
     for (const p of [
+      '/img/reservacion-hotel.webp',
       '/img/orlando-castillo-640.webp',
       '/img/orlando-castillo-960.webp',
       '/img/orlando-castillo-1280.webp',
@@ -332,6 +333,10 @@ test.describe('acceso familiar sin conexión', () => {
       await expect(page.locator('a.card')).toHaveCount(4);
       await page.getByRole('link', { name: /Hotel/ }).click();
       await expect(page.getByText('2975 Arabian Nights Blvd, Kissimmee, FL 34747, Estados Unidos', { exact: true })).toBeVisible();
+      // Comprobante de reservación disponible sin conexión (sale de la caché).
+      await page.getByRole('button', { name: 'Ver reservación' }).click();
+      await expect(page.locator('#reservation-proof img')).toBeVisible();
+      expect(await page.locator('#reservation-proof img').evaluate((i) => i.complete && i.naturalWidth === 738)).toBe(true);
       // Recorrido (dentro de Calendario) disponible y con estado persistente sin conexión.
       await page.goto('/#/calendario/2026-12-10');
       await expect(page.getByRole('heading', { level: 2, name: /Recorrido: Mickey's Very Merry Christmas Party/ })).toBeVisible();
