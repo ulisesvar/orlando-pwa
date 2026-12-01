@@ -178,6 +178,22 @@ a {
   text-align: right;
 }
 
+.reservation {
+  margin: 0 0 16px;
+}
+.reservation[hidden] {
+  display: none;
+}
+.reservation img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--line);
+}
+
 .cards {
   display: grid;
   grid-template-columns: 1fr 1fr;

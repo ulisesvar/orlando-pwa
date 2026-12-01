@@ -128,6 +128,32 @@ function agendaItem(item) {
   return h('li', {}, h('span', {}, item.text), h('div', { class: 'actions' }, link));
 }
 
+// Comprobante de reservación: imagen local (precacheada), oculta por defecto; el botón la muestra/oculta.
+function reservationToggle() {
+  const figure = h(
+    'figure',
+    { class: 'reservation', id: 'reservation-proof', hidden: true },
+    h('img', {
+      src: './img/reservacion-hotel.webp',
+      width: 738,
+      height: 1600,
+      alt: 'Comprobante de reservación del hotel Vacation Village at Parkway: dirección 2975 Arabian Nights Boulevard, Kissimmee, fechas de entrada y salida, tipo de habitación, capacidad y cuotas del resort.',
+    }),
+  );
+  const button = h(
+    'button',
+    { type: 'button', class: 'btn btn-secondary', 'aria-expanded': 'false', 'aria-controls': 'reservation-proof' },
+    'Ver reservación',
+  );
+  button.addEventListener('click', () => {
+    const open = figure.hidden;
+    figure.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? 'Ocultar reservación' : 'Ver reservación';
+  });
+  return [h('div', { class: 'actions' }, button), figure];
+}
+
 export function hotelView(trip) {
   const ht = trip.hotel;
   return page(
@@ -151,6 +177,7 @@ export function hotelView(trip) {
       extLink(wazeUrl(ht.mapQuery), 'btn btn-primary', 'Ir con Waze'),
       extLink(googleMapsUrl(ht.mapQuery), 'btn btn-secondary', 'Ir con Google Maps'),
     ),
+    ...reservationToggle(),
     h(
       'p',
       { class: 'note' },

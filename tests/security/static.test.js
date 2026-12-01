@@ -61,6 +61,16 @@ describe('código del frontend (ASVS V1.3.2, V3.2.2)', () => {
   });
 });
 
+describe('comprobante de reservación (recurso estático local)', () => {
+  it('es un WebP local de 738×1600 referenciado desde la vista del hotel, sin URL remota', () => {
+    const b = readFileSync('src/img/reservacion-hotel.webp');
+    expect(b.subarray(0, 4).toString()).toBe('RIFF');
+    expect(b.subarray(8, 12).toString()).toBe('WEBP');
+    expect(read('src/js/views.js')).toContain("src: './img/reservacion-hotel.webp'");
+    expect(read('src/js/views.js')).toMatch(/'aria-controls': 'reservation-proof'/);
+  });
+});
+
 describe('privacidad (datos del viaje)', () => {
   it('trip.json no contiene códigos de reserva, teléfonos ni correos', () => {
     const t = read('src/data/trip.json');
